@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Book Recommender</title>
+
+
+<!-- Bootstrap -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.3.7/dist/css/bootstrap.min.css">
+
+<style>
+    body {
+        background-color: #121212;
+        color: white;
+    }
+
+    .navbar {
+        background-color: #00a65a;
+    }
+
+    .container-center {
+        max-width: 900px;
+        margin: auto;
+        text-align: center;
+    }
+
+    .search-box {
+        margin-top: 30px;
+    }
+
+    .card-custom {
+        background-color: #1e1e1e;
+        border-radius: 10px;
+        padding: 10px;
+        transition: 0.3s;
+    }
+
+    .card-custom:hover {
+        transform: scale(1.05);
+    }
+
+    .card-img {
+        height: 250px;
+        width: 100%;
+        object-fit: cover;
+        border-radius: 8px;
+    }
+
+    .btn-custom {
+        margin-top: 10px;
+    }
+
+    .history-btn {
+        margin: 5px;
+    }
+
+    .section-title {
+        margin-top: 40px;
+    }
+
+    /* 🔍 AUTOCOMPLETE */
+    #suggestions {
+        position: absolute;
+        width: 100%;
+        background: white;
+        color: black;
+        border-radius: 6px;
+        z-index: 1000;
+        max-height: 250px;
+        overflow-y: auto;
+    }
+
+    .suggestion-item {
+        display: flex;
+        align-items: center;
+        padding: 8px;
+        cursor: pointer;
+    }
+
+    .suggestion-item:hover,
+    .suggestion-active {
+        background-color: #e6e6e6;
+    }
+
+    .suggestion-img {
+        width: 40px;
+        height: 55px;
+        object-fit: cover;
+        margin-right: 10px;
+        border-radius: 3px;
+    }
+</style>
+
+
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+
+<nav class="navbar">
+    <div class="container-fluid">
+
+
+    <div class="navbar-header">
+        <a class="navbar-brand" style="color:white;">Book Recommender</a>
+    </div>
+
+    <ul class="nav navbar-nav">
+        <li><a href="/" style="color:white;">Home</a></li>
+        <li><a href="/recommend" style="color:white;">Recommend</a></li>
+    </ul>
+
+    <ul class="nav navbar-nav navbar-right">
+        {% if current_user.is_authenticated %}
+            <li><a style="color:white;">Hi, {{ current_user.username }}</a></li>
+            <li><a href="{{ url_for('logout') }}" style="color:white;">Logout</a></li>
+        {% else %}
+            <li><a href="/login" style="color:white;">Login</a></li>
+        {% endif %}
+    </ul>
+
+</div>
+
+
+</nav>
+
+<!-- MAIN -->
+
+<div class="container container-center">
+
+
+<h1>Recommend Books</h1>
+
+<!-- SEARCH -->
+<form action="/recommend_books" method="post" class="search-box" style="position:relative;">
+
+    <input id="searchBox" name="user_input" type="text"
+           class="form-control"
+           placeholder="Search book, author, genre..."
+           autocomplete="off">
+
+    <div id="suggestions"></div>
+
+    <br>
+    <button class="btn btn-warning btn-lg">Search</button>
+
+</form>
+
+<!-- HISTORY -->
+{% if history %}
+<div class="section-title">
+    <h3>Your Recent Searches</h3>
+
+    {% for h in history[-5:] %}
+        <button class="btn btn-default history-btn"
+                onclick="searchFromHistory('{{ h }}')">
+            {{ h }}
+        </button>
+    {% endfor %}
+</div>
+{% endif %}
+
+
+</div>
+
+<!-- RESULTS -->
+
+{% if data %}
+
+<div class="container">
+
+
+<h2 class="section-title">Recommended For You</h2>
+
+<div class="row">
+
+    {% for i in data %}
+    <div class="col-md-3" style="margin-top:30px">
+
+        <div class="card-custom">
+
+            <img src="{{ i[2] }}" class="card-img">
+
+            <h4>{{ i[0] }}</h4>
+            <p>{{ i[1] }}</p>
+
+            {% if i|length > 3 %}
+            <p>⭐ {{ i[3] }}</p>
+            {% endif %}
+
+            <a href="https://www.amazon.in/s?k={{ (i[0] + ' book')|replace(' ', '+') }}"
+               target="_blank"
+               class="btn btn-success btn-sm btn-custom">
+               Amazon
+            </a>
+
+            <a href="https://www.flipkart.com/search?q={{ (i[0] + ' book')|replace(' ', '+') }}"
+               target="_blank"
+               class="btn btn-primary btn-sm btn-custom">
+               Flipkart
+            </a>
+
+        </div>
+
+    </div>
+    {% endfor %}
+
+</div>
+
+
+</div>
+{% endif %}
+
+<!-- SCRIPT -->
+
+<script>
+function searchFromHistory(text) {
+    document.getElementById("searchBox").value = text;
+    document.forms[0].submit();
+}
+
+const searchBox = document.getElementById("searchBox");
+const suggestionBox = document.getElementById("suggestions");
+
+let currentIndex = -1;
+
+// 🔍 AUTOCOMPLETE
+searchBox.addEventListener("keyup", function(e) {
+    let query = this.value;
+
+    if (query.length === 0) {
+        suggestionBox.innerHTML = "";
+        return;
+    }
+
+    fetch(`/autocomplete?q=${query}`)
+        .then(res => res.json())
+        .then(data => {
+            suggestionBox.innerHTML = "";
+            currentIndex = -1;
+
+            data.suggestions.forEach((item, index) => {
+                let div = document.createElement("div");
+                div.classList.add("suggestion-item");
+
+                div.innerHTML = `
+                    <img src="${item.img}" class="suggestion-img">
+                    <span>${item.title}</span>
+                `;
+
+                div.onclick = function() {
+                    searchBox.value = item.title;
+                    suggestionBox.innerHTML = "";
+                };
+
+                suggestionBox.appendChild(div);
+            });
+        });
+});
+
+// ⌨️ KEYBOARD NAVIGATION
+searchBox.addEventListener("keydown", function(e) {
+    let items = suggestionBox.getElementsByClassName("suggestion-item");
+
+    if (e.key === "ArrowDown") {
+        currentIndex++;
+        highlight(items);
+    } else if (e.key === "ArrowUp") {
+        currentIndex--;
+        highlight(items);
+    } else if (e.key === "Enter") {
+        if (currentIndex > -1 && items[currentIndex]) {
+            e.preventDefault();
+            items[currentIndex].click();
+        }
+    }
+});
+
+function highlight(items) {
+    if (!items.length) return;
+
+    for (let i = 0; i < items.length; i++) {
+        items[i].classList.remove("suggestion-active");
+    }
+
+    if (currentIndex >= items.length) currentIndex = 0;
+    if (currentIndex < 0) currentIndex = items.length - 1;
+
+    items[currentIndex].classList.add("suggestion-active");
+}
+</script>
+
+</body>
+</html>
